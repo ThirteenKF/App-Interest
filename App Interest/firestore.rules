@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(request.auth.uid);
+      allow update: if isOwner(userId)
+        && !(('rating' in request.resource.data) && request.resource.data.rating != resource.data.rating)
+        && !(('isVerified' in request.resource.data) && request.resource.data.isVerified != resource.data.isVerified);
+      allow delete: if false;
+
+      match /intents/{intentId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /prekeys/{prekeyId} {
+        allow create: if isOwner(userId);
+        allow read: if isSignedIn();
+        allow update, delete: if false;
+      }
+    }
+
+    match /ephemeralIds/{docId} {
+      // write-only from Cloud Functions; clients can only resolve via CF
+      allow read, write: if false;
+    }
+  }
+}
+
+
